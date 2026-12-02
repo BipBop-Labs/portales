@@ -17,6 +17,6 @@ Prepare returns a private, single-use confirmation valid for 15 minutes. Amounts
 
 The observed successful result showed Transferencia exitosa on the transfer-result route, with the operation number, CLP amount, recipient RUT, bank, destination account, source account and payment type. The receipt spells Mercado Pago as Mercadopago. On an uncertain outcome inspect Consulta de Transferencias before preparing another payment. Never retry a submission automatically.
 
-The first real payment and receipt were observed in the browser. Full CLI submission verification requires a separate intended payment.
+On 2026-12-02 the public send command submitted an intended supplier payment once, waited for phone approval and verified the bank receipt in the same session.
 
 The public options and prepare commands were verified against the live portal on the observation date. The verification preview stopped before submission and its single-use confirmation was discarded.
