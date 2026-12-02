@@ -1,3 +1,4 @@
+import { runTransfer, transferOptions } from '../../../../services/bci-pyme/src/tasks/transferencias.js';
 import { readPrivateJson } from '../private-input.js';
 import { PortalError, invalidInput } from '../../../../packages/runtime/src/errors.js';
 import type { CommandSpec, ServiceSpec } from '../../../../packages/runtime/src/registry.js';
@@ -281,6 +282,32 @@ const commands: Spec[] = [
       return result;
     }),
   },
+  {
+    service: 'bci-pyme', path: ['transferencias', 'options'], summary: 'List source accounts and authorized recipients for supplier transfers.',
+    effect: 'read', auth: 'session', browser: 'headed', profile: 'required', options: [businessId],
+    output: { description: '{ accounts, recipients }' }, errors: sessionErrors,
+    contractRef: 'services/bci-pyme/docs/contracts/transferencias.md', contractVersion: '2026-12-02',
+    run: (input, context) => withPortal(context, input.profile as string, portal => transferOptions(input.options['business-id'] as string, portal)),
+  },
+  ...(['prepare', 'send'] as const).map((action): Spec => ({
+    service: 'bci-pyme', path: ['transferencias', action], summary: action === 'prepare' ? 'Preview one supplier transfer in CLP.' : 'Submit the prepared transfer once and verify its BciPass receipt.',
+    effect: action === 'prepare' ? 'read' : 'write', auth: 'session', browser: 'headed', profile: 'required',
+    options: action === 'prepare' ? [{ name: 'input', kind: 'path', required: true, description: 'Private JSON with businessId, accountId, rut, bank, accountNumber and amount.' }] :
+      [{ name: 'accept-high-amount', kind: 'boolean', description: 'Acknowledge the high amount warning from the preview.' }],
+    ...(action === 'send' ? { confirm: { description: 'Single-use confirmation from transferencias prepare.' } } : {}),
+    output: { description: action === 'prepare' ? '{ transfer, recipient, type, warning, expiresAt, confirmation }' : '{ operationNumber, verified }' },
+    errors: ['INVALID_INPUT', 'CONFIRMATION_REQUIRED', 'SNAPSHOT_EXPIRED', 'SNAPSHOT_STALE', 'REMOTE_STATE_AMBIGUOUS', ...sessionErrors],
+    contractRef: 'services/bci-pyme/docs/contracts/transferencias.md', contractVersion: '2026-12-02',
+    discoverWith: ['portales bci-pyme transferencias options --profile <profile> --business-id <id>'],
+    async run(input, context) {
+      const value = action === 'prepare' ? await readPrivateJson(input.options.input as string) : undefined;
+      return withPortal(context, input.profile as string, portal => runTransfer({
+        profile: input.profile as string, root: roots(context).stateRoot, action, value,
+        ...(typeof input.options.confirm === 'string' ? { confirmation: input.options.confirm } : {}),
+        acceptHighAmount: input.options['accept-high-amount'] === true,
+      }, portal, () => { context.stage('verify', 'awaiting-bcipass'); }));
+    },
+  })),
   ...(['prepare', 'create', 'authorize', 'delete'] as const).map((action): Spec => ({
     service: 'bci-pyme', path: ['destinatarios', action],
     summary: action === 'prepare' ? 'Validate a recipient write against live options and return its confirmation fingerprint.' : `Execute a previously prepared recipient ${action} once, after explicit confirmation.`,

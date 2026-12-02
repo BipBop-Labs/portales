@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1",
+  "service": "bci-pyme",
+  "operations": ["transferencias.options", "transferencias.prepare", "transferencias.send"],
+  "observedAt": "2026-12-02",
+  "explanation": "transferencias.md",
+  "effect": "write",
+  "pageStates": {
+    "transfer-dashboard": {
+      "description": "Dashboard reached from the selected business's Transferir shortcut.",
+      "routeFragments": ["/fe-oss-shell-transferencia/dashboard"],
+      "controls": [{ "text": "Transferir a terceros", "expectedVisibleCount": 1 }]
+    },
+    "transfer-form": {
+      "description": "Immediate third-party payment form.",
+      "routeFragments": ["/fe-oss-shell-transferencia/addressee"],
+      "controls": [{ "role": "button", "name": "Continuar", "expectedVisibleCount": 1 }]
+    },
+    "approval": {
+      "description": "Phone approval initiated by a single submission.",
+      "controls": [{ "role": "heading", "name": "Autoriza tu transferencia con tu BciPass", "expectedVisibleCount": 1 }]
+    },
+    "receipt": {
+      "description": "Bank receipt with source, destination, amount and operation number.",
+      "routeFragments": ["/fe-oss-shell-transferencia/transfer-result"],
+      "controls": [{ "text": "Transferencia exitosa", "expectedVisibleCount": 1 }]
+    }
+  },
+  "flow": [
+    { "step": "click", "text": "Transferir", "frame": "fe-oss-shell-dashboard" },
+    { "step": "expect-state", "state": "transfer-dashboard" },
+    { "step": "click", "text": "Transferir a terceros" },
+    { "step": "expect-state", "state": "transfer-form" },
+    { "step": "stop", "reason": "End of preview. Continuar initiates BciPass." }
+  ],
+  "successConditions": ["Confirmed receipt for the selected source account, supplier, amount and payment type."],
+  "stopConditions": ["Ambiguous recipient or changed form.", "Missing or mismatched receipt after submission."]
+}

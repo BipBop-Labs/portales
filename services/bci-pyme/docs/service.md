@@ -5,7 +5,7 @@
 - Account scope: businesses and accounts available to one BCI Pyme login profile
 - Credential store: operating-system Secret Service
 - Authentication: explicit, one attempt, no automatic retry
-- Supported effects: discovery, cartola download, recipient creation, authorization and deletion
+- Supported effects: discovery, cartola download, recipient creation, authorization and deletion, plus supplier transfers in CLP
 
 ## Keyring namespace
 
@@ -173,9 +173,9 @@ The private download input carries selected discovered IDs and document type. It
 
 An authentication failure or ambiguity before BCI accepts the login trips a durable profile-specific circuit breaker. `auth breaker status` reports `tripped`, `trippedAt`, `newLoginPermitted`, and `resetRequires: "human-review"`; a tripped breaker makes `auth login` fail with `ACCOUNT_BLOCKED` before reading credentials. Errors after acceptance are post-login failures and may be retried through the authenticated session without re-entering credentials. Ordinary tasks cannot reset or bypass a genuine authentication breaker. Reset requires explicit human review and a separate administrative operation.
 
-## Forbidden capabilities
+## Transfer support
 
-Transfers, payments and device enrollment remain unsupported. Recipient creation and
+Supplier transfers in CLP are described in [the transfer contract](contracts/transferencias.md). Other payments and device enrollment remain unsupported. Recipient creation and
 BciPass recipient authorization are supported; their live-verification status is
 tracked in [the recipient contract](contracts/destinatarios.md).
 

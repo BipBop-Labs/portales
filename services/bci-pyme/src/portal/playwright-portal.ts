@@ -340,6 +340,61 @@ export class PlaywrightBciPymePortal implements BciPymePortal {
     throw new PortalError('READINESS_TIMEOUT', `The ${description} stayed covered or not clickable. Inspect the business dashboard before retrying.`);
   }
 
+  async prepareTransfer(transfer: import('../tasks/transferencias.js').Transfer, recipient: Recipient) {
+    const { dashboard } = await this.openBusiness(transfer.businessId);
+    await this.clickDashboardShortcut(await requireUnique(dashboard.getByText('Transferir', { exact: true }), 'Transferir shortcut'), 'Transferir');
+    const frame = await this.waitForFrame('/fe-oss-shell-transferencia/dashboard');
+    await (await requireUnique(frame.getByText('Transferir a terceros', { exact: true }), 'third-party transfer link')).click();
+    const form = await this.waitForFrame('/fe-oss-shell-transferencia/addressee');
+    const account = await requireUnique(form.locator('select'), 'origin account selector');
+    const label = `Cuenta corriente N.º ${transfer.accountId}`;
+    if ((await account.locator('option:checked').textContent())?.trim() !== label) {
+      throw new PortalError('CONTRACT_MISMATCH', 'The preset transfer source differs from the selected account.');
+    }
+    const target = await requireUnique(form.getByPlaceholder(/Selecciona un destinatario/u), 'saved recipient search');
+    await target.click();
+    await target.fill(recipient.alias || recipient.name);
+    await (await requireUnique(form.getByText(`N.° ${recipient.accountNumber}`, { exact: true }), 'matching destination account')).click();
+    await requireUnique(form.getByText(`${recipient.bank} / N.°${recipient.accountNumber}`, { exact: true }), 'selected bank and destination');
+    await requireUnique(form.getByText(recipient.rut, { exact: true }), 'selected recipient RUT');
+    const amount = await requireUnique(form.getByPlaceholder('Ingresa un monto'), 'CLP amount');
+    await amount.fill(String(transfer.amount));
+    await (await requireUnique(form.getByText('Proveedores', { exact: true }), 'supplier payment type')).click();
+    if (await form.getByText('El monto ingresado supera el saldo disponible en tu cuenta. Si decides continuar, guardaremos tu operación.', { exact: true }).isVisible()) {
+      throw new PortalError('INVALID_INPUT', 'BCI reports insufficient available funds for an immediate transfer.');
+    }
+    const next = await requireUnique(form.getByRole('button', { name: 'Continuar', exact: true }), 'transfer submission');
+    if ((await account.locator('option:checked').textContent())?.trim() !== label ||
+      !(await form.getByLabel('Transferir ahora', { exact: true }).isChecked()) ||
+      !(await form.getByLabel('Proveedores', { exact: true }).isChecked()) ||
+      (await amount.inputValue()).replace(/[^0-9]/gu, '') !== String(transfer.amount) || !await next.isEnabled()) {
+      throw new PortalError('CONTRACT_MISMATCH', 'The transfer form did not retain the selected source, amount, mode or payment type.');
+    }
+    return async (waiting: () => void) => {
+      try {
+        await next.click();
+        await form.getByText('Autoriza tu transferencia con tu BciPass', { exact: true }).waitFor();
+        waiting();
+        await form.getByText('Transferencia exitosa', { exact: true }).waitFor({ timeout: 300_000 });
+        const lines = (await form.locator('body').innerText()).split('\n').map(line => line.trim()).filter(Boolean);
+        const field = (name: string) => lines.filter(line => line === name).length === 1 ? lines[lines.indexOf(name) + 1] : undefined;
+        const operationNumber = field('N.° de operación:');
+        if (!form.url().endsWith('/transfer-result') || !operationNumber || !/^\d+$/u.test(operationNumber) ||
+          field('Monto transferido:') !== `$ ${transfer.amount.toLocaleString('es-CL')}` ||
+          field('RUT del destinatario:')?.replace(/[.-]/gu, '') !== recipient.rut.replace(/[.-]/gu, '') ||
+          field('N.° de cuenta de destino:') !== `N.° ${transfer.accountNumber}` ||
+          field('N.° de cuenta de origen:') !== `Cuenta corriente N.° ${transfer.accountId}` ||
+          field('Tipo de transferencia:') !== 'Pago de Proveedores' ||
+          field('Banco del destinatario:')?.toLowerCase() !== (recipient.bank === 'Mercado Pago' ? 'mercadopago' : recipient.bank.toLowerCase())) {
+          throw new Error('Receipt mismatch');
+        }
+        return { operationNumber, verified: true as const };
+      } catch {
+        throw new PortalError('REMOTE_STATE_AMBIGUOUS', 'Check Consulta de Transferencias before any new payment.', { recovery: { writeOutcome: 'may-have-applied' } });
+      }
+    };
+  }
+
   private async openRecipients(businessId: string): Promise<Frame> {
     const { dashboard } = await this.openBusiness(businessId);
     await this.clickDashboardShortcut(await requireUnique(dashboard.getByText('Mis Destinatarios', { exact: false }), 'Mis Destinatarios control'), 'Mis Destinatarios control');

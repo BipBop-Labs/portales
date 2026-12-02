@@ -33,6 +33,7 @@ export interface RecipientCreation {
 export type RecipientProgress = (stage: 'verifying-created-recipient' | 'awaiting-bcipass' | 'verifying-bcipass' | 'bank-success' | 'bank-error') => void;
 
 export interface BciPymePortal {
+  prepareTransfer?(transfer: import('../tasks/transferencias.js').Transfer, recipient: Recipient): Promise<(waiting: () => void) => Promise<{ operationNumber: string; verified: true }>>;
   requireAuthenticatedSession(): Promise<void>;
   discoverBusinesses(): Promise<BusinessOption[]>;
   prepareRecipientCreation(input: RecipientCreation): Promise<void>;
