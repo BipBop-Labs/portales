@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { recipientBankMatches } from '../src/portal/recipient-bank.js';
 
+it('matches only the observed Bci catalog/detail label pair', () => {
+  expect(recipientBankMatches('Bci-tbanc-nova', 'Bci / tbanc / nova')).toBe(true);
+  expect(recipientBankMatches('Bci', 'Bci / tbanc / nova')).toBe(false);
+  expect(recipientBankMatches('Bci / tbanc / nova', 'Bci-tbanc-nova')).toBe(false);
+});
+
 it('matches the observed Santander catalog/detail label difference without accepting arbitrary bank changes', () => {
   expect(recipientBankMatches('Banco Santander-santiago', 'Banco Santander / santiago')).toBe(true);
   expect(recipientBankMatches('Synthetic Bank A', 'Synthetic Bank A')).toBe(true);
