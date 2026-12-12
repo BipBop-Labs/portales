@@ -2,5 +2,6 @@
 export function recipientBankMatches(detail: string, catalog: string): boolean {
   return detail === catalog
     || (catalog === 'Banco Santander / santiago' && detail === 'Banco Santander-santiago')
-    || (catalog === 'Banco De Chile / edwards' && detail === 'Banco De Chile-edwards');
+    || (catalog === 'Banco De Chile / edwards' && detail === 'Banco De Chile-edwards')
+    || (catalog === 'Bci / tbanc / nova' && detail === 'Bci-tbanc-nova');
 }
