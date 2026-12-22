@@ -206,3 +206,12 @@ Method note: `observe` must never assert the state it is capturing. It previousl
 enforcing `openMovements` path and therefore failed with the same mismatch it was meant to
 document; it now navigates without classification and captures the dashboard before the
 movements click replaces that frame.
+
+## 2026-12-22 covered shortcut not reproduced; obstacle now reported
+
+A remote host reported `READINESS_TIMEOUT` because `Mis Movimientos` was covered or not
+clickable. On a workstation the shortcut accepted trial clicks for about 45 seconds in
+every available business, with no visible dialog, and opened the movements frame in under one
+second. The cause on the remote host is unknown. The error now names the covering element
+by tag, id, and class, or the static Playwright state (for example `not stable`). Read that
+value before changing `clickDashboardShortcut`; do not raise its timeout without it.

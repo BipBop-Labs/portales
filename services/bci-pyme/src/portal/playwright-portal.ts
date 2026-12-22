@@ -127,6 +127,25 @@ async function requireUniqueVisible(locator: Locator, description: string): Prom
   return visible[0] as Locator;
 }
 
+/**
+ * Names what blocked a click, from Playwright's timeout log. Returns only tag, id, and class tokens
+ * or a static state, never element text or other attributes, so the result is safe to report.
+ */
+export function describeClickObstacle(timeoutMessage: string): string {
+  const interceptions = [...timeoutMessage.matchAll(/^.*intercepts pointer events.*$/gmu)];
+  const last = interceptions.at(-1)?.[0];
+  if (last !== undefined) {
+    const elements = [...last.matchAll(/<([a-z][a-z0-9-]*)((?:\s+[^\s=>]+(?:="[^"]*")?)*)\s*\/?>/giu)].map(([, tag = '', attributes = '']) => {
+      const id = /\sid="([\w-]+)"/u.exec(attributes)?.[1];
+      const classes = (/\sclass="([^"]*)"/u.exec(attributes)?.[1] ?? '').split(/\s+/u).filter((name) => /^[\w-]+$/u.test(name)).slice(0, 4);
+      return `${tag}${id === undefined ? '' : `#${id}`}${classes.map((name) => `.${name}`).join('')}`;
+    });
+    return `covered by ${elements.join(' inside ') || 'an unidentified element'}`;
+  }
+  const state = /element is (not stable|not visible|not enabled|outside of the viewport)/u.exec(timeoutMessage)?.[1];
+  return state ?? 'no obstacle reported';
+}
+
 export class PlaywrightBciPymePortal implements BciPymePortal {
   private contextClosed = false;
   private activeMovements: { movements: Frame; business: BusinessOption } | undefined;
@@ -325,6 +344,7 @@ export class PlaywrightBciPymePortal implements BciPymePortal {
    */
   private async clickDashboardShortcut(shortcut: Locator, description: string): Promise<void> {
     const deadline = Date.now() + 30_000;
+    let obstacle = 'no obstacle reported';
     while (Date.now() < deadline) {
       await this.dismissDashboardAnnouncement();
       await shortcut.evaluate((element) => { element.scrollIntoView({ block: 'center' }); });
@@ -335,9 +355,10 @@ export class PlaywrightBciPymePortal implements BciPymePortal {
         if (!(error instanceof Error && error.name === 'TimeoutError')) {
           throw new PortalError('CONTRACT_MISMATCH', `The ${description} could not be clicked. Inspect the business dashboard before retrying.`);
         }
+        obstacle = describeClickObstacle(error.message);
       }
     }
-    throw new PortalError('READINESS_TIMEOUT', `The ${description} stayed covered or not clickable. Inspect the business dashboard before retrying.`);
+    throw new PortalError('READINESS_TIMEOUT', `The ${description} was not clickable for 30 seconds (${obstacle}). Inspect the business dashboard before retrying.`);
   }
 
   async prepareTransfer(transfer: import('../tasks/transferencias.js').Transfer, recipient: Recipient) {
