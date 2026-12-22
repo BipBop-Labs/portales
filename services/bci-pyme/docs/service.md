@@ -70,7 +70,7 @@ submitting credentials. The adapter uses each exact control once and fails close
 any mismatch. `Omitir por ahora` remains authenticated-flow evidence from the dated
 contract.
 
-Listing and download commands never perform implicit login.
+Read commands (listing, prepare, download) renew a missing or expired session with one login, under the same breaker, and run once more. Writes never log in.
 
 ## Authentication surface (2026-09-17)
 
@@ -99,7 +99,7 @@ On Linux, browser-backed `portales bci-pyme ...` commands transparently relaunch
 
 The browser session is separate from the keyring item. It may contain cookies, CSRF values, device identifiers, and local storage, all of which are secrets.
 
-Store session state under a private service/profile-specific location with user-only permissions. Never combine BCI with another portal or organization in one browser profile. Session expiry returns `SESSION_EXPIRED`; it does not trigger login automatically.
+Store session state under a private service/profile-specific location with user-only permissions. Never combine BCI with another portal or organization in one browser profile. Session expiry returns `SESSION_EXPIRED` on writes; on reads the runner logs in once first.
 
 The adapter saves BCI cookies and origin local storage in `session-state.json`
 (mode `0600`, inside the private `0700` profile directory). Each command restores
@@ -225,7 +225,7 @@ Prepare performs no write. Its confirmation binds the profile, operation, recipi
 bank and current state; changed data requires a fresh preview. Creation refuses
 duplicates with conflicting details and reports an exact existing recipient without
 resubmission. Authorization likewise reports an already authorized recipient without
-sending another approval request. These commands never log in implicitly.
+sending another approval request. `prepare` renews an expired session once; `create`, `authorize` and `delete` never log in.
 
 The default flow separates creation from authorization. `create` submits once, then
 verifies the saved recipient in the listing and returns its actual status. It does

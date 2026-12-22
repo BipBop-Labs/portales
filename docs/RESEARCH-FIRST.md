@@ -110,7 +110,7 @@ Return a typed, actionable error and preserve only necessary evidence outside th
 
 ## Retry policy
 
-- Authentication: never automatic inside a command. An agent may run one more explicit `auth login` after a failure; the breaker refuses the third (see `SECURITY.md`).
+- Authentication: a failed login is never retried inside a command. A read may log in once to renew its session. An agent may make one more attempt after a failure; the breaker refuses the third (see `SECURITY.md`).
 - Writes and destructive actions: never automatic.
 - CAPTCHA, authorization, validation, portal-change, and rate-limit failures: never.
 - Reads: at most a small bounded retry for a proven transient timeout or 5xx response, with backoff and jitter through `Clock`.

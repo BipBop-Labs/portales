@@ -20,19 +20,19 @@ Credentials include passwords, PINs, API tokens, refresh tokens, client secrets,
 
 Persist only the minimum cookies or browser storage required to resume a session. Store session files outside the repository with user-only permissions. Never mix profiles or services in one session file.
 
-A session record must identify its service and profile without embedding the credential. Logout removes local session material even if server-side logout fails. Expiry is surfaced explicitly and never causes implicit re-login.
+A session record must identify its service and profile without embedding the credential. Logout removes local session material even if server-side logout fails. Expiry in a `read` command causes at most one login by the runner, reported as `sessionRenewed`; expiry in a write is surfaced and never causes a login.
 
 Treat cookies, CSRF tokens, device identifiers, and browser storage as secrets even if they are short-lived.
 
 ## Authentication safety
 
 - Validate usernames, RUTs, account identifiers, and check digits locally before touching the login page.
-- Make one login attempt per explicit command.
-- Never retry failed authentication inside a command. An agent may run `auth login` one more time after a failure.
+- Make at most one login attempt per command, whether `auth login` or a read that renews its session.
+- Never retry failed authentication inside a command. An agent may make one more attempt after a failure; attempts by reads and by `auth login` share the breaker count.
 - The login breaker trips after two consecutive failed logins (`MAX_FAILED_LOGINS` in `packages/runtime/src/login-breaker.ts`). An accepted login clears the count. Run `auth breaker reset` only when the user explicitly asks for another attempt: repeated failures can block the real account.
 - Stop on CAPTCHA, MFA, device approval, authorization denial, rate limit, account block, or changed login flow.
 - One-time codes require a dedicated user-mediated flow and must never be persisted. Do not design that flow until a real service requires it.
-- Public tasks never log in as a side effect.
+- Tasks never log in. Only the runner does, for reads, through the service's `login` (`runRenewingSession` in `apps/cli/src/cli.ts`).
 
 ## PII and financial data
 

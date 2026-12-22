@@ -45,7 +45,7 @@ If persistent logging is introduced for a demonstrated need, keep it outside the
 | Code | Next step |
 | --- | --- |
 | `INVALID_INPUT`, `LOCAL_DEPENDENCY_MISSING`, `SNAPSHOT_*` | Correct locally; follow `validation[].discoverWith` or re-run `prepare`. `doctor` names missing tools. |
-| `NOT_AUTHENTICATED`, `SESSION_EXPIRED` | Run the explicit `auth login`; never log in as a side effect of repair. |
+| `NOT_AUTHENTICATED`, `SESSION_EXPIRED` | Reads renew the session themselves, so this error on a read means a login was accepted in that run and the session was still rejected: do not log in again; check the run and portal availability. On a write, run `auth login`, then follow `writeOutcome` before repeating anything. |
 | `LOGIN_FAILED` | Check `auth breaker status`. If `attemptsRemaining` is above 0, one more explicit `auth login` is allowed. |
 | `ADDITIONAL_AUTH_REQUIRED`, `AUTHORIZATION_DENIED`, `ACCOUNT_BLOCKED`, `RATE_LIMITED` | Stop remote attempts and tell the user. Run `auth breaker reset` only when the user explicitly asks for another login. |
 | `BROWSER_LAUNCH_FAILED`, `PROVIDER_ERROR`, `READINESS_TIMEOUT` | Not a contract problem. Check `doctor`, provider availability, and the run record; do not add delays or broaden selectors. |

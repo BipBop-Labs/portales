@@ -31,7 +31,7 @@ For design work, use the `code-principles` skill from [`BipBop-Labs/bipbop-skill
 - Never automatically retry CAPTCHA, authorization failures, account blocks, rate limits, or mutations.
 - One `auth login` command makes one attempt. After a failed login, an agent may run it one more time. After two consecutive failures the breaker refuses the third. Run `auth breaker reset` only when the user explicitly asks for another attempt.
 - Read credentials only through the shared OS-keyring seam. No public task, CLI argument, environment variable, config file, log, or fixture may carry a password, PIN, token, or one-time code.
-- Tasks do not log in as a side effect. Authentication is an explicit operation.
+- Tasks never log in. The runner may renew a missing or expired session once for a `read` command, then run it once more. It never does so for a write (`docs/decisions/2026-12-22-read-session-renewal.md`).
 - The CLI calls service tasks only. It does not import portal modules or reproduce guardrails.
 - Every portal-defined selector must be discoverable through an explicit CLI `options` command. Never require an agent to guess a value, scrape `--help`, or know a portal label in advance.
 - Keep STDOUT machine-readable. Diagnostics belong on STDERR.

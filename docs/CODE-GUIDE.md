@@ -47,7 +47,7 @@ Rules that follow from the shape:
 - Every constrained argument carries `discoverWith`. The parser puts it in the validation error and in `nextCommand`; you never write that message by hand.
 - `effect`, `auth`, `browser`, `contractRef` and `contractVersion` are not decoration. Doctor, locks, browser mode, the error envelope and the contract validator read them.
 - `run` returns a plain JSON value. The runner wraps it. Never call `stdout` yourself inside `run`.
-- Emit `context.stage(...)` at real boundaries only: `session-check`, `navigate`, `parse`, `download`, `verify`. The runner emits `preflight`, `completed`, `failed`.
+- Emit `context.stage(...)` at real boundaries only: `session-check`, `navigate`, `parse`, `download`, `verify`. The runner emits `preflight`, `login`, `completed`, `failed`.
 - A command with a `.json` contract must appear in that contract's `operations` list; the contract test enforces it.
 
 ## 3. Writing a task
@@ -106,7 +106,7 @@ Anything downloaded goes through `validateDownloadedFile` (signature, structure,
 ## 7. Authentication and state
 
 - Credentials exist only in the OS keyring under `cl.bipbop.portales.<service>` with the profile as account. `auth setup` is the only writer and uses hidden prompts. Tasks receive a `SecretReader`, never a writer.
-- `auth login` is explicit, makes one attempt, asserts the login breaker first and records a failure when the portal rejected submitted credentials; the shared `LoginBreaker` trips after two in a row. `auth status` and `auth breaker status` are local reads.
+- A service exposes one `login` in its `ServiceSpec`. `auth login` calls it, and the runner calls it once to renew the session of a `read` command with `auth: 'session'`. Throw `SESSION_EXPIRED` or `NOT_AUTHENTICATED` and the runner does the rest; never log in from a task. It makes one attempt, asserts the login breaker first and records a failure when the portal rejected submitted credentials; the shared `LoginBreaker` trips after two in a row. `auth status` and `auth breaker status` are local reads.
 - Session material lives under `$XDG_DATA_HOME/portales/<service>/<profile>/` with mode 0600/0700. Run records, locks, snapshots and observation bundles live under `$XDG_STATE_HOME/portales/`. Nothing in either tree is ever committed, logged or returned raw.
 - Browser-backed commands take a per-service/profile lock. If a run is active, return `RUN_LOCKED` with its `runId`.
 

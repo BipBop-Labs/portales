@@ -28,7 +28,7 @@ account = <profile>
 
 The value is a versioned JSON bundle containing `rut` and `clave`. It must be created interactively in the OS keyring and must never appear in arguments, files, logs, fixtures, or commits.
 
-Each profile stores cookies and audit receipts under Portales-owned user directories. Login is explicit and makes one attempt.
+Each profile stores cookies and audit receipts under Portales-owned user directories. `auth login` makes one attempt; a read with a missing or expired session makes the same single attempt and then runs once more.
 
 ## Authentication
 

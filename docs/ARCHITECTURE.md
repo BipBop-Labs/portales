@@ -72,12 +72,12 @@ Do not create generic `BaseScraper`, `BasePortal`, repository, manager, or contr
 
 ## Authentication lifecycle
 
-Authentication is explicit:
+Authentication has one owner per service, the login task:
 
 1. An interactive setup command stores a provider-specific credential bundle in the OS keyring.
 2. `portales <service> auth login --profile <name>` validates non-secret identity data locally, reads the bundle through `SecretReader`, and makes exactly one login attempt.
 3. On success, the task persists only the minimal session material needed by later operations.
-4. Domain tasks consume a valid session or return `NOT_AUTHENTICATED` / `SESSION_EXPIRED`. They never log in implicitly.
+4. Domain tasks consume a valid session or return `NOT_AUTHENTICATED` / `SESSION_EXPIRED`. They never log in. For a `read` command, the runner then calls the service's `login` once and runs the command once more; a write returns the error.
 5. Logout revokes server state when possible and always removes local session material.
 
 Keyring namespace:

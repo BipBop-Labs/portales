@@ -4,7 +4,7 @@ import { browserModeFor } from '../../../packages/runtime/src/browser-mode.js';
 import { recordArtifact } from '../../../packages/runtime/src/artifacts.js';
 import { acquireServiceLock, newRunId, pruneRunRecords, writeRunRecord, type RunRecord } from '../../../packages/runtime/src/runs.js';
 import { stateRoot, dataRoot } from '../../../packages/runtime/src/paths.js';
-import { findCommand, operationOf, parseArguments, renderHelp, type CommandSpec, type Registry, type RunContext } from '../../../packages/runtime/src/registry.js';
+import { findCommand, operationOf, parseArguments, renderHelp, renewsSession, type CommandSpec, type Registry, type RunContext, type ServiceSpec } from '../../../packages/runtime/src/registry.js';
 import type { CliDependencies } from './dependencies.js';
 import { buildRegistry } from './registry.js';
 
@@ -64,12 +64,44 @@ export async function runCli(args: string[], dependencies: CliDependencies): Pro
   }
 }
 
+/** Runs the command. When a read finds no usable session, logs in once and runs it once more.
+ *  A failed login or a second failure surfaces as is. */
+async function runRenewingSession(
+  spec: CommandSpec<CliDependencies>,
+  input: ReturnType<typeof parseArguments>,
+  context: RunContext<CliDependencies>,
+  service: ServiceSpec<CliDependencies> | undefined,
+): Promise<{ result: unknown; sessionRenewed: boolean }> {
+  try {
+    return { result: await spec.run(input, context), sessionRenewed: false };
+  } catch (error: unknown) {
+    if (service?.login === undefined || input.profile === null || !renewsSession(spec) || !isSessionError(error)) throw error;
+    context.stage('login');
+    await service.login({ profile: input.profile }, context);
+  }
+  try {
+    return { result: await spec.run(input, context), sessionRenewed: true };
+  } catch (error: unknown) {
+    throw asPortalError(error).withRecovery({
+      loginAttempted: true,
+      ...(isSessionError(error) ? {
+        nextAction: 'The portal accepted a login in this run and still rejected the session. Do not log in again; inspect the run and check portal availability.',
+        nextCommand: `portales runs show ${context.runId} --json`,
+      } : {}),
+    });
+  }
+}
+
+function isSessionError(error: unknown): boolean {
+  return error instanceof PortalError && (error.code === 'SESSION_EXPIRED' || error.code === 'NOT_AUTHENTICATED');
+}
+
 async function execute(
   spec: CommandSpec<CliDependencies>,
   input: ReturnType<typeof parseArguments>,
   run: { registry: Registry<CliDependencies>; dependencies: CliDependencies; env: NodeJS.ProcessEnv; runId: string; startedAt: number; envelope: Envelope },
 ): Promise<number> {
-  const { dependencies, env, runId, startedAt, envelope } = run;
+  const { registry, dependencies, env, runId, startedAt, envelope } = run;
   const browserMode = browserModeFor(spec.browser, env);
   const persist = spec.service !== 'portales';
   const recorder = createStageRecorder({
@@ -110,11 +142,12 @@ async function execute(
       }
       release = lock.release;
     }
-    const result = await spec.run(input, context);
+    const service = registry.services.find((item) => item.slug === spec.service);
+    const { result, sessionRenewed } = await runRenewingSession(spec, input, context, service);
     recorder.stage('completed');
     record.status = 'completed';
     if (result !== undefined) {
-      const body = { ...envelope, browserMode, result };
+      const body = { ...envelope, browserMode, ...(sessionRenewed ? { sessionRenewed } : {}), result };
       dependencies.stdout(`${JSON.stringify(body, null, input.human ? 2 : undefined)}\n`);
     }
   } catch (error: unknown) {

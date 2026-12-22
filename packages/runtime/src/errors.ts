@@ -35,6 +35,7 @@ export type PortalErrorCode =
 export type Stage =
   | 'preflight'
   | 'session-check'
+  | 'login'
   | 'navigate'
   | 'parse'
   | 'download'

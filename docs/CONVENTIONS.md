@@ -129,7 +129,7 @@ Every service command emits one line per stage, all sharing the run's `runId`:
 {"schemaVersion":"1","runId":"run_…","service":"bci-pyme","operation":"cartolas.download","stage":"navigate","at":"2026-09-17T12:00:01.000Z","elapsedMs":1200,"browserMode":"headed-xvfb"}
 ```
 
-Stages are exactly `preflight`, `session-check`, `navigate`, `parse`, `download`, `verify`, then `completed` or `failed` (with the error code as `detail`). Task-specific progress uses the same shape with a static `detail`. Global commands emit no events.
+Stages are exactly `preflight`, `session-check`, `login` (a read renewing its session), `navigate`, `parse`, `download`, `verify`, then `completed` or `failed` (with the error code as `detail`). Task-specific progress uses the same shape with a static `detail`. Global commands emit no events.
 
 ### Exit codes
 
@@ -203,8 +203,8 @@ One cross-service taxonomy (`packages/runtime/src/errors.ts`). Every code carrie
 | `CONFIRMATION_REQUIRED` | Missing or mismatched operation-specific `--confirm`. |
 | `CREDENTIALS_NOT_CONFIGURED`, `CREDENTIALS_INVALID` | Keyring bundle missing or malformed. |
 | `KEYRING_LOCKED`, `KEYRING_UNAVAILABLE` | Secret Service denied or unreachable. |
-| `LOGIN_FAILED`, `ADDITIONAL_AUTH_REQUIRED` | Explicit login stopped; never retried automatically. |
-| `NOT_AUTHENTICATED`, `SESSION_EXPIRED` | No usable session; run the explicit login. |
+| `LOGIN_FAILED`, `ADDITIONAL_AUTH_REQUIRED` | The login stopped; never retried automatically. |
+| `NOT_AUTHENTICATED`, `SESSION_EXPIRED` | No usable session: on a write, run `auth login`; on a read, the one renewal did not help. |
 | `AUTHORIZATION_DENIED` | The account lacks permission. |
 | `RATE_LIMITED`, `ACCOUNT_BLOCKED` | Provider-side stop, including a tripped login breaker. |
 | `LOCAL_DEPENDENCY_MISSING` | Chrome, Xvfb, pdftotext, or another local tool is absent. |

@@ -283,6 +283,11 @@ async function downloadReceived(input: ParsedInput, context: Context) {
   return { ...artifact, destination: target.source, documento: doc.documento, empresa: doc.empresa };
 }
 
+function login(input: { profile: string }, context: Context): Promise<unknown> {
+  if (context.deps.loginSii === undefined) throw new PortalError('INTERNAL', 'The SII login dependency is unavailable.');
+  return context.deps.loginSii(input);
+}
+
 function auth(path: string[], summary: string, extra: Partial<Spec>, run: Spec['run']): Spec {
   return { service: 'sii', path, summary, effect: 'read', auth: 'public', browser: 'none', profile: 'optional', output: { description: '' }, errors: [], contractRef: `${SII_DOCS}#authentication`, ...extra, run };
 }
@@ -293,9 +298,8 @@ const commands: Spec[] = [
     return context.deps.setupSii({ profile: input.profile as string });
   }),
   auth(['auth', 'login'], 'Log in to SII once with the keyring credential bundle for this profile.', { browser: 'headless', profile: 'required', output: { description: '{ authenticated, reason, rut }' }, errors: ['CREDENTIALS_NOT_CONFIGURED', 'CREDENTIALS_INVALID', 'KEYRING_LOCKED', 'KEYRING_UNAVAILABLE', 'LOGIN_FAILED', 'ACCOUNT_BLOCKED', 'RATE_LIMITED', 'BROWSER_LAUNCH_FAILED', 'RUN_LOCKED'] }, (input, context) => {
-    if (context.deps.loginSii === undefined) throw new PortalError('INTERNAL', 'The SII login dependency is unavailable.');
     context.stage('navigate');
-    return context.deps.loginSii({ profile: input.profile as string });
+    return login({ profile: input.profile as string }, context);
   }),
   auth(['auth', 'status'], 'Local session presence, expiry, principal, and breaker state. Never contacts SII or submits credentials.', { output: { description: '{ authenticated, rut, sessionSource, www2, lastAuthenticatedStage, breaker, newLoginPermitted }' } }, async (input, context) => {
     const profile = profileOf(input);
@@ -576,5 +580,5 @@ const commands: Spec[] = [
 
 export const siiService: ServiceSpec<CliDependencies> = {
   slug: 'sii', title: 'SII', description: 'Chilean SII: authentication, RCV, boletas de honorarios, and MIPYME DTE drafts/reads.',
-  docs: SII_DOCS, commands,
+  docs: SII_DOCS, login, commands,
 };

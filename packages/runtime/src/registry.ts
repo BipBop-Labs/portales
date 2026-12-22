@@ -85,12 +85,27 @@ export interface ServiceSpec<D = unknown> {
   title: string;
   description: string;
   docs: string;
+  /** One login attempt from the keyring, guarded by the service's login breaker. The runner calls
+   *  it to renew the session of a read; a service without it reports the session error instead. */
+  login?(input: { profile: string }, context: RunContext<D>): Promise<unknown>;
   commands: readonly CommandSpec<D>[];
 }
 
 export interface Registry<D = unknown> {
   services: readonly ServiceSpec<D>[];
   globals: readonly CommandSpec<D>[];
+}
+
+/** Errors that a session renewal can add to a command. */
+const LOGIN_ERRORS: readonly PortalErrorCode[] = [
+  'CREDENTIALS_NOT_CONFIGURED', 'CREDENTIALS_INVALID', 'KEYRING_LOCKED', 'KEYRING_UNAVAILABLE',
+  'LOGIN_FAILED', 'ADDITIONAL_AUTH_REQUIRED', 'ACCOUNT_BLOCKED', 'RATE_LIMITED', 'REMOTE_STATE_AMBIGUOUS',
+];
+
+/** Whether the runner may log in once and run the command again when its session is missing or
+ *  expired. Reads only: a write can lose its session after the portal received the request. */
+export function renewsSession(spec: Pick<CommandSpec, 'effect' | 'auth'>): boolean {
+  return spec.effect === 'read' && spec.auth === 'session';
 }
 
 export function operationOf(spec: Pick<CommandSpec, 'path'>): string {
@@ -275,13 +290,14 @@ export function describeSpec(spec: CommandSpec) {
     ...(spec.description === undefined ? {} : { description: spec.description }),
     effect: spec.effect,
     auth: spec.auth,
+    renewsSession: renewsSession(spec),
     browser: spec.browser,
     profile: spec.profile,
     positionals: (spec.positionals ?? []).map((item) => argumentJson(item, 'positional')),
     options: effectiveOptions(spec).map((item) => argumentJson(item, 'option')),
     confirm: spec.confirm ?? null,
     output: spec.output,
-    errors: [...spec.errors],
+    errors: [...new Set([...spec.errors, ...(renewsSession(spec) ? LOGIN_ERRORS : [])])],
     contractRef: spec.contractRef ?? null,
     contractVersion: spec.contractVersion ?? null,
     discoverWith: [...(spec.discoverWith ?? [])],

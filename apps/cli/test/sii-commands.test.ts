@@ -68,11 +68,13 @@ describe('SII registry commands', () => {
       expect(h.error()).toMatchObject({ code: 'INVALID_INPUT', validation: [{ field: 'referencia_hes.fecha' }] });
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
-  it('maps a missing session to NOT_AUTHENTICATED with the login command as nextCommand', async () => {
+  it('never logs in for a write: a missing session is NOT_AUTHENTICATED with the login command as nextCommand', async () => {
     const h = harness(fakeRuntime(memoryStore()));
-    expect(await runCli(['sii', 'rcv', 'summary', '2026-08', '--profile', 'testing'], h.deps)).toBe(3);
-    expect(h.error()).toMatchObject({ code: 'NOT_AUTHENTICATED', nextCommand: 'portales sii auth login --profile testing', contractRef: 'docs/SII.md#rcv-purchases-and-sales', stage: 'session-check' });
+    const loginSii = vi.fn();
+    expect(await runCli(['sii', 'dte', 'borrador', 'delete', '123', '--empresa', '20000042-0', '--confirm', '123', '--profile', 'testing'], { ...h.deps, loginSii })).toBe(3);
+    expect(h.error()).toMatchObject({ code: 'NOT_AUTHENTICATED', nextCommand: 'portales sii auth login --profile testing', contractRef: 'docs/SII.md#electronic-invoicing', stage: 'session-check', writeOutcome: 'not-sent' });
     expect(h.out).toEqual([]);
+    expect(loginSii).not.toHaveBeenCalled();
   });
 
   it('rejects --rut: --empresa is the only entity-selection option', async () => {

@@ -351,5 +351,5 @@ const commands: Spec[] = [
 
 export const bciPymeService: ServiceSpec<CliDependencies> = {
   slug: 'bci-pyme', title: 'BCI Pyme', description: 'BCI business banking: businesses, accounts, cartola downloads, transfer recipients.',
-  docs: 'services/bci-pyme/docs/service.md', commands,
+  docs: 'services/bci-pyme/docs/service.md', login: (input, context) => context.deps.login(input), commands,
 };
