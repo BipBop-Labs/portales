@@ -2,3 +2,6 @@ packages:
   - 'apps/*'
   - 'packages/*'
   - 'services/*'
+# Security floor: eslint 9 accepts the vulnerable 7.0.x.
+overrides:
+  cross-spawn: ^7.1.1

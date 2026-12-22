@@ -10,8 +10,6 @@ export interface CliDependencies {
   observeBciLogin?: () => Promise<PublicLoginObservation>;
   login(input: { profile: string }): Promise<unknown>;
   loginSii?: (input: { profile: string }) => Promise<unknown>;
-  /** @deprecated No longer used; SII commands are registry-parsed. Kept so older test literals still type-check. */
-  runSii?: (args: string[]) => Promise<number>;
   setupSii?: (input: { profile: string }) => Promise<unknown>;
   /** Test seam: builds the SII runtime for a profile (defaults to the Node composition root). */
   createSiiRuntime?: (profile: string) => import('../../../services/sii/src/seams/index.js').Runtime;
