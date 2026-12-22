@@ -207,11 +207,18 @@ enforcing `openMovements` path and therefore failed with the same mismatch it wa
 document; it now navigates without classification and captures the dashboard before the
 movements click replaces that frame.
 
-## 2026-12-22 covered shortcut not reproduced; obstacle now reported
+## 2026-12-22 "Misión Pyme" promotion covers the dashboard shortcuts
 
-A remote host reported `READINESS_TIMEOUT` because `Mis Movimientos` was covered or not
-clickable. On a workstation the shortcut accepted trial clicks for about 45 seconds in
-every available business, with no visible dialog, and opened the movements frame in under one
-second. The cause on the remote host is unknown. The error now names the covering element
-by tag, id, and class, or the static Playwright state (for example `not stable`). Read that
-value before changing `clickDashboardShortcut`; do not raise its timeout without it.
+`Mis Movimientos` failed with `READINESS_TIMEOUT` on one host and worked on another. A
+trial click on the failing host named the obstacle: `button#bci-mp-cm-backdrop` in the
+`fe-oss-shell-layout` frame. It belongs to an optional promotion,
+`#bci-mp-cm-card[role=dialog]`, that opened about four seconds after the shortcut became
+visible. The card has no `aria-modal`, so the existing announcement check ignored it.
+Its `#bci-mp-cm-close` button (`Cerrar guía`) removed the card and backdrop, and the
+shortcut then accepted a trial click. The adapter clicks only that control, never the
+promotion's own actions. The promotion did not appear on the other host during about 45
+seconds in each business, so a success on one host does not prove that it is absent on another.
+
+The readiness error now names the covering element by tag, id, and class, or the static
+Playwright state (for example `not stable`). Read that value first; do not raise the
+timeout of `clickDashboardShortcut`.

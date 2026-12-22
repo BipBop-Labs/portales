@@ -127,6 +127,13 @@ async function requireUniqueVisible(locator: Locator, description: string): Prom
   return visible[0] as Locator;
 }
 
+/** Optional dashboard overlays in the layout frame, each with its own close control. */
+const dashboardAnnouncements = [
+  { dialog: '[role="dialog"][aria-modal="true"]', close: 'img.cerrar-modal-vertical' },
+  // "Misión Pyme" promotion: its backdrop covers every shortcut although the card declares no aria-modal.
+  { dialog: '#bci-mp-cm-card[role="dialog"]', close: '#bci-mp-cm-close' },
+] as const;
+
 /**
  * Names what blocked a click, from Playwright's timeout log. Returns only tag, id, and class tokens
  * or a static state, never element text or other attributes, so the result is safe to report.
@@ -321,24 +328,26 @@ export class PlaywrightBciPymePortal implements BciPymePortal {
     return { dashboard, business };
   }
 
-  /** The dashboard can open a modal announcement over its shortcuts; only its observed close image dismisses it. */
-  private async dismissDashboardAnnouncement(): Promise<void> {
+  /** The dashboard can open announcements over its shortcuts; only their observed close controls dismiss them. */
+  private async dismissDashboardAnnouncements(): Promise<void> {
     const layout = this.page.frames().find((frame) => frame.url().includes('fe-oss-shell-layout'));
     if (layout === undefined) return;
-    const dialog = layout.locator('[role="dialog"][aria-modal="true"]').filter({ visible: true });
-    const count = await dialog.count();
-    if (count === 0) return;
-    if (count > 1) throw new PortalError('CONTRACT_MISMATCH', 'The business dashboard showed more than one modal announcement.');
-    await (await requireUnique(dialog.locator('img.cerrar-modal-vertical'), 'announcement close control')).click();
-    try {
-      await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
-    } catch {
-      throw new PortalError('READINESS_TIMEOUT', 'The dashboard announcement did not close. Inspect the business dashboard before retrying.');
+    for (const announcement of dashboardAnnouncements) {
+      const dialog = layout.locator(announcement.dialog).filter({ visible: true });
+      const count = await dialog.count();
+      if (count === 0) continue;
+      if (count > 1) throw new PortalError('CONTRACT_MISMATCH', 'The business dashboard showed more than one modal announcement.');
+      await (await requireUnique(dialog.locator(announcement.close), 'announcement close control')).click();
+      try {
+        await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+      } catch {
+        throw new PortalError('READINESS_TIMEOUT', 'The dashboard announcement did not close. Inspect the business dashboard before retrying.');
+      }
     }
   }
 
   /**
-   * The announcement is optional and may open after the shortcut renders, and shortcuts near the
+   * Announcements are optional and may open after the shortcut renders, and shortcuts near the
    * bottom-right can sit under the fixed help-chat bubble. Playwright dispatches no click while the
    * target is covered, so short attempts are safe for this read-only navigation.
    */
@@ -346,7 +355,7 @@ export class PlaywrightBciPymePortal implements BciPymePortal {
     const deadline = Date.now() + 30_000;
     let obstacle = 'no obstacle reported';
     while (Date.now() < deadline) {
-      await this.dismissDashboardAnnouncement();
+      await this.dismissDashboardAnnouncements();
       await shortcut.evaluate((element) => { element.scrollIntoView({ block: 'center' }); });
       try {
         await shortcut.click({ timeout: 2_000 });
