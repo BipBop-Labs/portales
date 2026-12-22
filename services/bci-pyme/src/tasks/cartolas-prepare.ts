@@ -1,5 +1,5 @@
 import { PortalError, invalidInput } from '../errors.js';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import type { CartolaSelection } from '../portal/types.js';
 import { CatalogCache, OPTION_SOURCE, type CatalogPortal } from './catalog-cache.js';
 import { SNAPSHOT_TTL_MS, newSnapshotId, snapshotFingerprint, writeSnapshot, type CartolaSnapshot, type SnapshotBusiness } from './snapshots.js';

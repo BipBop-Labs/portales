@@ -2,7 +2,7 @@ import { isValidRut } from '../rut.js';
 import { SecretServiceError, type SecretReader } from '../../../../packages/runtime/src/secret-service.js';
 import { PortalError } from '../errors.js';
 import { asPortalError } from '../../../../packages/runtime/src/errors.js';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 
 export interface BciCredentials { rut: string; password: string }
 export interface LoginPortal {
@@ -14,7 +14,8 @@ export interface LoginPortal {
 }
 interface Breaker {
   assertClear(profile: string): Promise<void> | void;
-  trip(profile: string): Promise<void> | void;
+  recordFailure(profile: string): Promise<void> | void;
+  clear(profile: string): Promise<void> | void;
 }
 interface AuthStateWriter { recordAuthenticated(profile: string, stage: 'authenticated-shell'): Promise<void> | void }
 interface LoginDependencies { secrets: SecretReader; breaker: Breaker; portal: LoginPortal; authState?: AuthStateWriter }
@@ -59,13 +60,15 @@ export async function loginBciPyme(
       () => { attempt.accepted = true; },
     );
   } catch (error: unknown) {
-    if (attempt.submitted && !attempt.accepted) await dependencies.breaker.trip(input.profile);
+    if (attempt.accepted) await dependencies.breaker.clear(input.profile);
+    else if (attempt.submitted) await dependencies.breaker.recordFailure(input.profile);
     throw asPortalError(error).withRecovery({ loginAttempted: attempt.submitted, safeToRetry: false });
   }
   if (!attempt.accepted) {
-    if (attempt.submitted) await dependencies.breaker.trip(input.profile);
+    if (attempt.submitted) await dependencies.breaker.recordFailure(input.profile);
     throw new PortalError('REMOTE_STATE_AMBIGUOUS', 'The login result was not accepted by the portal.');
   }
+  await dependencies.breaker.clear(input.profile);
   await dependencies.authState?.recordAuthenticated(input.profile, 'authenticated-shell');
   return { profile: input.profile, authenticated: true as const, lastAuthenticatedStage: 'authenticated-shell' as const };
 }

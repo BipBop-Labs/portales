@@ -1,4 +1,4 @@
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import { readSessionStatus, removeLocalSession } from '../auth/session-status.js';
 
 interface Roots { stateRoot: string; dataRoot: string }

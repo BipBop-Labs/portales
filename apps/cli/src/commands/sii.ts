@@ -8,7 +8,8 @@ import { publishArtifactFile, resolveDestination } from '../../../../packages/ru
 import { validateDownloadedFile } from '../../../../packages/runtime/src/downloads.js';
 import { requireConfirm, type ArgumentSpec, type CommandSpec, type ParsedInput, type RunContext, type ServiceSpec } from '../../../../packages/runtime/src/registry.js';
 import type { CliDependencies } from '../dependencies.js';
-import { SiiLoginBreaker } from '../../../../services/sii/src/auth/login-breaker.js';
+import { LoginBreaker } from '../../../../packages/runtime/src/login-breaker.js';
+import { stateRoot } from '../../../../packages/runtime/src/paths.js';
 import { readOperateState } from '../../../../services/sii/src/identity/index.js';
 import { SII_DOCS, guardSii } from '../../../../services/sii/src/portales-errors.js';
 import { createPortalesSiiRuntime, siiDocumentsDir } from '../../../../services/sii/src/runtime.js';
@@ -300,11 +301,16 @@ const commands: Spec[] = [
     const profile = profileOf(input);
     const runtime = runtimeFor(context, profile);
     const status = await authStatus(runtime);
-    const breaker = await new SiiLoginBreaker(context.deps.stateRoot).status(profile);
-    return { ...status, expiresAt: status.www2.expiresAt, lastAuthenticatedStage: status.authenticated ? 'session-persisted' : null, breaker: { tripped: breaker.tripped, trippedAt: breaker.trippedAt, reason: breaker.reason }, newLoginPermitted: breaker.newLoginPermitted };
+    const breaker = await new LoginBreaker('sii', context.deps.stateRoot ?? stateRoot()).status(profile);
+    return { ...status, expiresAt: status.www2.expiresAt, lastAuthenticatedStage: status.authenticated ? 'session-persisted' : null, breaker, newLoginPermitted: breaker.newLoginPermitted };
   }),
   auth(['auth', 'logout'], 'Close the SII session remotely when possible and delete local session material.', { browser: 'headless', output: { description: '{ loggedOut, serverClosed, www2Closed }' }, errors: ['BROWSER_LAUNCH_FAILED', 'RUN_LOCKED'] }, (input, context) => withScope(context, profileOf(input), 'authentication', (runtime) => logout(runtime))),
-  auth(['auth', 'breaker', 'status'], 'Report the SII login breaker for this profile without touching credentials.', { output: { description: '{ tripped, trippedAt, reason, newLoginPermitted, path }' } }, async (input, context) => new SiiLoginBreaker(context.deps.stateRoot).status(profileOf(input))),
+  auth(['auth', 'breaker', 'status'], 'Report the SII login breaker for this profile without touching credentials.', { output: { description: '{ tripped, trippedAt, failedAttempts, attemptsRemaining, newLoginPermitted }' } }, (input, context) => new LoginBreaker('sii', context.deps.stateRoot ?? stateRoot()).status(profileOf(input))),
+  auth(['auth', 'breaker', 'reset'], 'Clear the failed-login count. Run only when the user explicitly asks for another login attempt.', { effect: 'write', profile: 'required', output: { description: '{ tripped, trippedAt, failedAttempts, attemptsRemaining, newLoginPermitted }' }, errors: ['INVALID_INPUT'] }, async (input, context) => {
+    const breaker = new LoginBreaker('sii', context.deps.stateRoot ?? stateRoot());
+    await breaker.clear(input.profile as string);
+    return breaker.status(input.profile as string);
+  }),
 
   ...([['summary', 'Monthly RCV totals per document type.'], ['list', 'RCV documents of one type for a period.'], ['all', 'Every RCV document for a period across all types.']] as const).map(([action, summary]): Spec => ({
     service: 'sii', path: ['rcv', action], summary, effect: 'read', auth: 'session', browser: 'headless', profile: 'optional',

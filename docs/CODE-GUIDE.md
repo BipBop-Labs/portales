@@ -106,7 +106,7 @@ Anything downloaded goes through `validateDownloadedFile` (signature, structure,
 ## 7. Authentication and state
 
 - Credentials exist only in the OS keyring under `cl.bipbop.portales.<service>` with the profile as account. `auth setup` is the only writer and uses hidden prompts. Tasks receive a `SecretReader`, never a writer.
-- `auth login` is explicit, makes one attempt, asserts the login breaker first and trips it when the portal rejected submitted credentials. `auth status` and `auth breaker status` are local reads.
+- `auth login` is explicit, makes one attempt, asserts the login breaker first and records a failure when the portal rejected submitted credentials; the shared `LoginBreaker` trips after two in a row. `auth status` and `auth breaker status` are local reads.
 - Session material lives under `$XDG_DATA_HOME/portales/<service>/<profile>/` with mode 0600/0700. Run records, locks, snapshots and observation bundles live under `$XDG_STATE_HOME/portales/`. Nothing in either tree is ever committed, logged or returned raw.
 - Browser-backed commands take a per-service/profile lock. If a run is active, return `RUN_LOCKED` with its `runId`.
 

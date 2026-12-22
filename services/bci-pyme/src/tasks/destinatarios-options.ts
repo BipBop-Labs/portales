@@ -1,4 +1,4 @@
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import type { BciPymePortal } from '../portal/types.js';
 import { requireExactDiscoveredOption } from '../portal/selection.js';
 

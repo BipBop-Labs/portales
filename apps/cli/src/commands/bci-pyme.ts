@@ -5,7 +5,7 @@ import type { CommandSpec, ServiceSpec } from '../../../../packages/runtime/src/
 import type { CliDependencies } from '../dependencies.js';
 import type { CartolaSelection } from '../../../../services/bci-pyme/src/portal/types.js';
 import { stateRoot as defaultStateRoot, dataRoot as defaultDataRoot, configRoot as defaultConfigRoot } from '../../../../packages/runtime/src/paths.js';
-import { LoginBreaker } from '../../../../services/bci-pyme/src/auth/login-breaker.js';
+import { LoginBreaker } from '../../../../packages/runtime/src/login-breaker.js';
 import { authLogout, authStatus } from '../../../../services/bci-pyme/src/tasks/auth-status.js';
 import { listBusinesses } from '../../../../services/bci-pyme/src/tasks/businesses-list.js';
 import { listBusinessOptions } from '../../../../services/bci-pyme/src/tasks/businesses-options.js';
@@ -104,11 +104,22 @@ const commands: Spec[] = [
     run: (input, context) => authLogout({ profile: input.profile as string }, roots(context)),
   },
   {
-    service: 'bci-pyme', path: ['auth', 'breaker', 'status'], summary: 'Login circuit-breaker state for the profile (reset requires human review).',
+    service: 'bci-pyme', path: ['auth', 'breaker', 'status'], summary: 'Failed-login count and circuit-breaker state for the profile.',
     effect: 'read', auth: 'public', browser: 'none', profile: 'required',
-    output: { description: '{ tripped, trippedAt, newLoginPermitted, resetRequires }' }, errors: ['INVALID_INPUT'],
+    output: { description: '{ tripped, trippedAt, failedAttempts, attemptsRemaining, newLoginPermitted }' }, errors: ['INVALID_INPUT'],
     contractRef: 'services/bci-pyme/docs/service.md#circuit-breaker',
-    run: (input, context) => new LoginBreaker(roots(context).stateRoot).status(input.profile as string),
+    run: (input, context) => new LoginBreaker('bci-pyme', roots(context).stateRoot).status(input.profile as string),
+  },
+  {
+    service: 'bci-pyme', path: ['auth', 'breaker', 'reset'], summary: 'Clear the failed-login count. Run only when the user explicitly asks for another login attempt.',
+    effect: 'write', auth: 'public', browser: 'none', profile: 'required',
+    output: { description: '{ tripped, trippedAt, failedAttempts, attemptsRemaining, newLoginPermitted }' }, errors: ['INVALID_INPUT'],
+    contractRef: 'services/bci-pyme/docs/service.md#circuit-breaker',
+    run: async (input, context) => {
+      const breaker = new LoginBreaker('bci-pyme', roots(context).stateRoot);
+      await breaker.clear(input.profile as string);
+      return breaker.status(input.profile as string);
+    },
   },
   {
     service: 'bci-pyme', path: ['businesses', 'options'], summary: 'Business catalog, optionally with nested accounts, discovered in one session.',

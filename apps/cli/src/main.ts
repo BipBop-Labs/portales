@@ -5,7 +5,8 @@ import { SecretToolReader } from '../../../packages/runtime/src/secret-service.j
 import { stateRoot } from '../../../packages/runtime/src/paths.js';
 import { findCommand } from '../../../packages/runtime/src/registry.js';
 import { readVersionInfo } from '../../../packages/runtime/src/version.js';
-import { AuthState, LoginBreaker } from '../../../services/bci-pyme/src/auth/login-breaker.js';
+import { LoginBreaker } from '../../../packages/runtime/src/login-breaker.js';
+import { AuthState } from '../../../services/bci-pyme/src/auth/auth-state.js';
 import { PlaywrightBciLoginPortal, PlaywrightBciPymePortal } from '../../../services/bci-pyme/src/portal/playwright-portal.js';
 import { setupBciPyme } from '../../../services/bci-pyme/src/tasks/auth-setup.js';
 import { loginBciPyme } from '../../../services/bci-pyme/src/tasks/auth-login.js';
@@ -27,11 +28,11 @@ if (virtualDisplay !== null) {
     setup: setupBciPyme,
     observeBciLogin: observePublicBciLogin,
     openSessionPortal: (profile) => PlaywrightBciPymePortal.open(profile),
-    loginSii: (input) => loginSiiWithPortalesProfile(input, { secrets: new SecretToolReader() }),
+    loginSii: (input) => loginSiiWithPortalesProfile(input, { secrets: new SecretToolReader(), breaker: new LoginBreaker('sii', stateRoot()) }),
     setupSii,
     login: (input) => loginBciPyme(input, {
       secrets: new SecretToolReader(),
-      breaker: new LoginBreaker(stateRoot()),
+      breaker: new LoginBreaker('bci-pyme', stateRoot()),
       authState: new AuthState(stateRoot()),
       portal: new PlaywrightBciLoginPortal(input.profile),
     }),

@@ -1,4 +1,4 @@
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import { CARTOLAS_CONTRACT_VERSION, discoverTree } from './cartolas-prepare.js';
 import { CatalogCache, OPTION_SOURCE, type CatalogPortal } from './catalog-cache.js';
 

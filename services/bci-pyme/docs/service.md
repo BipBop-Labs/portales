@@ -82,6 +82,7 @@ portales bci-pyme auth login --profile <name>            # exactly one explicit 
 portales bci-pyme auth status --profile <name>           # local session/breaker metadata
 portales bci-pyme auth logout --profile <name>           # removes local session material
 portales bci-pyme auth breaker status --profile <name>   # circuit-breaker state
+portales bci-pyme auth breaker reset --profile <name>    # only when the user explicitly asks for another attempt
 ```
 
 `auth status` reports `sessionPresent`, `savedAt`, `earliestCookieExpiry`, `locallyExpired`,
@@ -171,7 +172,7 @@ The private download input carries selected discovered IDs and document type. It
 
 ## Circuit breaker
 
-An authentication failure or ambiguity before BCI accepts the login trips a durable profile-specific circuit breaker. `auth breaker status` reports `tripped`, `trippedAt`, `newLoginPermitted`, and `resetRequires: "human-review"`; a tripped breaker makes `auth login` fail with `ACCOUNT_BLOCKED` before reading credentials. Errors after acceptance are post-login failures and may be retried through the authenticated session without re-entering credentials. Ordinary tasks cannot reset or bypass a genuine authentication breaker. Reset requires explicit human review and a separate administrative operation.
+An authentication failure or ambiguity before BCI accepts the login counts as one failed attempt for the profile. One more explicit `auth login` is allowed. After two consecutive failures the durable circuit breaker trips and `auth login` fails with `ACCOUNT_BLOCKED` before reading credentials. An accepted login clears the count. `auth breaker status` reports `tripped`, `trippedAt`, `failedAttempts`, `attemptsRemaining`, and `newLoginPermitted`. Errors after acceptance are post-login failures and may be retried through the authenticated session without re-entering credentials. `auth breaker reset` clears the count; run it only when the user explicitly asks for another attempt, because repeated failures can block the real BCI account.
 
 ## Transfer support
 
@@ -181,8 +182,8 @@ tracked in [the recipient contract](contracts/destinatarios.md).
 
 ## Implemented read-only surface
 
-- `auth.login`: performs one explicit keyring-backed login and trips the profile
-  breaker only when authentication fails or remains ambiguous before acceptance.
+- `auth.login`: performs one explicit keyring-backed login and counts a failure toward
+  the profile breaker only when authentication fails or remains ambiguous before acceptance.
 
 - `businesses.list`: discovers businesses from an existing authenticated session.
 - `accounts.options`: discovers all accounts for one exact discovered business ID.

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import { PortalError } from '../errors.js';
 import type { BciPymePortal } from '../portal/types.js';
 import { SNAPSHOT_TTL_MS } from './snapshots.js';

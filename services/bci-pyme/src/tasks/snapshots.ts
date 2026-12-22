@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PortalError } from '../errors.js';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import type { CartolaSelection } from '../portal/types.js';
 
 export const SNAPSHOT_TTL_MS = 15 * 60 * 1000;

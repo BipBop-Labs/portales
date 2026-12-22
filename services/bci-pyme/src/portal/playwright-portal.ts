@@ -16,7 +16,7 @@ import type { BusinessOption } from '../tasks/businesses-list.js';
 import type { AccountOption, BciPymePortal, CartolaSelection, Recipient, RecipientCreation, RecipientProgress } from './types.js';
 import type { BciCredentials, LoginPortal } from '../tasks/auth-login.js';
 import { openBrowserSession, saveBrowserSession } from './browser-session.js';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import { hasExactRecipientDeleteQuestion } from './recipient-delete.js';
 import { bciContract, describeBciPage, requireBciPageState } from './page-state.js';
 import { classifyPage, type Classification, type PageDescription } from '../../../../packages/runtime/src/page-state.js';
@@ -836,7 +836,7 @@ export class PlaywrightBciLoginPortal implements LoginPortal {
       }
       throw new PortalError('REMOTE_STATE_AMBIGUOUS', 'The login result could not be verified safely.');
     } catch (error: unknown) {
-      throw asPortalError(error).withRecovery({ nextAction: `BCI login stopped during ${phase}. Do not retry automatically; inspect this exact boundary without logging credentials.` });
+      throw asPortalError(error).withRecovery({ nextAction: `BCI login stopped during ${phase}. Inspect this exact boundary without logging credentials, then check attemptsRemaining in auth breaker status before one more explicit login.` });
     } finally {
       try {
         if (authenticationAccepted) await saveBrowserSession(context, paths.profileDirectory);

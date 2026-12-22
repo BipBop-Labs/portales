@@ -39,7 +39,7 @@ Canonical shape (updated 2026-09-17):
 ```text
 portales <service> <resource> <action> [arguments]
 portales <service> auth setup|status|login|logout --profile <name>
-portales <service> auth breaker status --profile <name>
+portales <service> auth breaker status|reset --profile <name>
 ```
 
 Global commands never take a profile or contact a portal:

@@ -1,7 +1,8 @@
 import { readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { privateBciPaths } from '../portal/playwright-portal.js';
-import { LoginBreaker, AuthState, type AuthenticatedStage, type BreakerStatus } from './login-breaker.js';
+import { LoginBreaker, type BreakerStatus } from '../../../../packages/runtime/src/login-breaker.js';
+import { AuthState, type AuthenticatedStage } from './auth-state.js';
 
 export interface SessionStatus {
   profile: string;
@@ -43,7 +44,7 @@ export async function readSessionStatus(profile: string, roots: SessionRoots, no
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') sessionPresent = true;
   }
-  const breaker = await new LoginBreaker(roots.stateRoot).status(profile);
+  const breaker = await new LoginBreaker('bci-pyme', roots.stateRoot).status(profile);
   const authState = await new AuthState(roots.stateRoot).read(profile);
   return {
     profile, sessionPresent, savedAt, earliestCookieExpiry, locallyExpired,

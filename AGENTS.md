@@ -28,7 +28,8 @@ For design work, use the `code-principles` skill from [`BipBop-Labs/bipbop-skill
 
 - Navigate first. Observe the exact operation in a real browser before implementing selectors or request replay.
 - Never guess, enumerate, fuzz, or brute-force private endpoints, form fields, selectors, tokens, or identifiers.
-- Never automatically retry authentication, CAPTCHA, authorization failures, account blocks, rate limits, or mutations.
+- Never automatically retry CAPTCHA, authorization failures, account blocks, rate limits, or mutations.
+- One `auth login` command makes one attempt. After a failed login, an agent may run it one more time. After two consecutive failures the breaker refuses the third. Run `auth breaker reset` only when the user explicitly asks for another attempt.
 - Read credentials only through the shared OS-keyring seam. No public task, CLI argument, environment variable, config file, log, or fixture may carry a password, PIN, token, or one-time code.
 - Tasks do not log in as a side effect. Authentication is an explicit operation.
 - The CLI calls service tasks only. It does not import portal modules or reproduce guardrails.

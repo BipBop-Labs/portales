@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { emitKeypressEvents } from 'node:readline';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import { PortalError } from '../errors.js';
 import { parseCredentials } from './auth-login.js';
 

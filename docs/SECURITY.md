@@ -28,7 +28,8 @@ Treat cookies, CSRF tokens, device identifiers, and browser storage as secrets e
 
 - Validate usernames, RUTs, account identifiers, and check digits locally before touching the login page.
 - Make one login attempt per explicit command.
-- Never retry failed authentication automatically.
+- Never retry failed authentication inside a command. An agent may run `auth login` one more time after a failure.
+- The login breaker trips after two consecutive failed logins (`MAX_FAILED_LOGINS` in `packages/runtime/src/login-breaker.ts`). An accepted login clears the count. Run `auth breaker reset` only when the user explicitly asks for another attempt: repeated failures can block the real account.
 - Stop on CAPTCHA, MFA, device approval, authorization denial, rate limit, account block, or changed login flow.
 - One-time codes require a dedicated user-mediated flow and must never be persisted. Do not design that flow until a real service requires it.
 - Public tasks never log in as a side effect.

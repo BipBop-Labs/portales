@@ -92,7 +92,7 @@ const defaults: Record<PortalErrorCode, RecoveryMetadata> = {
   CREDENTIALS_INVALID: { safeToRetry: false, loginAttempted: false, remoteMutationPossible: false, reason: 'credentials-invalid', nextAction: 'Re-run auth setup with a valid credential bundle.' },
   KEYRING_LOCKED: { safeToRetry: true, loginAttempted: false, remoteMutationPossible: false, reason: 'keyring-locked', nextAction: 'Unlock the OS keyring and retry.' },
   KEYRING_UNAVAILABLE: { safeToRetry: true, loginAttempted: false, remoteMutationPossible: false, reason: 'keyring-unavailable', nextAction: 'Start the Secret Service (keyring) daemon; run portales doctor.' },
-  LOGIN_FAILED: { safeToRetry: false, loginAttempted: true, remoteMutationPossible: false, reason: 'login-failed', nextAction: 'Do not retry automatically. Inspect auth status and the breaker before a human decides.' },
+  LOGIN_FAILED: { safeToRetry: false, loginAttempted: true, remoteMutationPossible: false, reason: 'login-failed', nextAction: 'Run auth breaker status. If attemptsRemaining is above 0, one more explicit auth login is allowed; otherwise stop and tell the user.' },
   NOT_AUTHENTICATED: { safeToRetry: false, loginAttempted: false, remoteMutationPossible: false, reason: 'not-authenticated', nextAction: 'Run the explicit auth login command for this profile.' },
   SESSION_EXPIRED: { safeToRetry: false, loginAttempted: false, remoteMutationPossible: false, reason: 'session-expired', nextAction: 'Run the explicit auth login command for this profile.' },
   ADDITIONAL_AUTH_REQUIRED: { safeToRetry: false, loginAttempted: true, remoteMutationPossible: false, reason: 'additional-auth-required', nextAction: 'A human must complete the additional verification. Do not retry.' },

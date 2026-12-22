@@ -1,7 +1,7 @@
 import type { FileDescriptor } from '../../../../packages/runtime/src/downloads.js';
 import { publishArtifactFile, resolveDestination } from '../../../../packages/runtime/src/destinations.js';
 import { PortalError, invalidInput } from '../errors.js';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import { requireExactDiscoveredOption } from '../portal/selection.js';
 import type { BciPymePortal, CartolaSelection } from '../portal/types.js';
 import { CatalogCache } from './catalog-cache.js';

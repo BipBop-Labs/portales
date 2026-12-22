@@ -48,8 +48,8 @@ require a saved authenticated session.
 
 A login error now names the static failing step. Submission is conservatively
 marked immediately before the native click, since a click can send the form and
-then time out while awaiting navigation. Such an unaccepted attempt trips the
-breaker; an old `loginAttempted: false` default is not evidence that no POST was
+then time out while awaiting navigation. Such an unaccepted attempt counts
+toward the breaker; an old `loginAttempted: false` default is not evidence that no POST was
 sent. Never enable broad Playwright API logs during credential entry.
 
 Live verification after the correction completed explicit login, an independent
@@ -58,9 +58,9 @@ download through the public CLI. No authentication retry was added to the adapte
 
 ## Authentication breaker boundary
 
-Submitting the login form alone does not prove failure. The breaker trips only when authentication fails or remains ambiguous before BCI acceptance is established.
+Submitting the login form alone does not prove failure. An attempt counts toward the breaker only when authentication fails or remains ambiguous before BCI acceptance is established; the breaker trips after two in a row.
 
-The device-registration offer, convention selector, dashboard frame, or unique authenticated movement control positively establishes acceptance. Navigation, parsing, selector, and download failures after that point may be retried through the existing session without re-entering credentials and do not trip the authentication breaker.
+The device-registration offer, convention selector, dashboard frame, or unique authenticated movement control positively establishes acceptance. Navigation, parsing, selector, and download failures after that point may be retried through the existing session without re-entering credentials and do not count toward the authentication breaker.
 
 An independently invoked `businesses.list` command succeeded after the prior login
 process had stopped at the relay, proving that BCI had accepted that already-completed

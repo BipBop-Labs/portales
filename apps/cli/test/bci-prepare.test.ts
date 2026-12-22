@@ -2,6 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { LoginBreaker } from '../../../packages/runtime/src/login-breaker.js';
 import { runCli } from '../src/cli.js';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -169,7 +170,14 @@ describe('cartolas prepare and snapshot download', () => {
     expect(s.deps.login).not.toHaveBeenCalled();
     const b = harness();
     expect(await runCli(['bci-pyme', 'auth', 'breaker', 'status', '--profile', 'testing'], b.deps)).toBe(0);
-    expect(b.result()).toMatchObject({ tripped: false, newLoginPermitted: true, resetRequires: 'human-review' });
+    expect(b.result()).toMatchObject({ tripped: false, attemptsRemaining: 2, newLoginPermitted: true });
+    const breaker = new LoginBreaker('bci-pyme', process.env.XDG_STATE_HOME as string);
+    await breaker.recordFailure('testing');
+    await breaker.recordFailure('testing');
+    const r = harness();
+    expect(await runCli(['bci-pyme', 'auth', 'breaker', 'reset', '--profile', 'testing'], r.deps)).toBe(0);
+    expect(r.result()).toMatchObject({ tripped: false, failedAttempts: 0, attemptsRemaining: 2 });
+    expect(r.deps.login).not.toHaveBeenCalled();
     const l = harness();
     expect(await runCli(['bci-pyme', 'auth', 'logout', '--profile', 'testing'], l.deps)).toBe(0);
     expect(l.result()).toMatchObject({ localSessionRemoved: false, remoteRevoked: false });

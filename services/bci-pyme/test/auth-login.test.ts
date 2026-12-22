@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { PortalError } from '../src/errors.js';
-import { LoginBreaker } from '../src/auth/login-breaker.js';
+import { LoginBreaker } from '../../../packages/runtime/src/login-breaker.js';
 import { loginBciPyme, type BciCredentials } from '../src/tasks/auth-login.js';
 
 describe('auth.login risk controls', () => {
@@ -20,7 +20,7 @@ describe('auth.login risk controls', () => {
       accepted();
       return Promise.resolve();
     });
-    const breaker = { assertClear: vi.fn(), trip: vi.fn() };
+    const breaker = { assertClear: vi.fn(), recordFailure: vi.fn(), clear: vi.fn() };
 
     await expect(loginBciPyme(
       { profile: 'synthetic-profile' },
@@ -35,31 +35,47 @@ describe('auth.login risk controls', () => {
     expect(authenticate).toHaveBeenCalledWith(
       expect.any(Object), expect.any(Function), expect.any(Function),
     );
-    expect(breaker.trip).not.toHaveBeenCalled();
+    expect(breaker.recordFailure).not.toHaveBeenCalled();
+    expect(breaker.clear).toHaveBeenCalledOnce();
   });
 
-  it('trips a generic private breaker after an ambiguous submitted attempt', async () => {
+  it('permits one retry after a failed login and refuses the third attempt until reset', async () => {
     const root = await mkdtemp(join(tmpdir(), 'portales-breaker-synthetic-'));
-    const breaker = new LoginBreaker(root);
+    const breaker = new LoginBreaker('bci-pyme', root);
     const portal = { authenticate: vi.fn().mockImplementation((_credentials: BciCredentials, submitted: () => void) => {
       submitted();
       return Promise.reject(new PortalError('REMOTE_STATE_AMBIGUOUS', 'provider detail must not persist'));
     }) };
 
-    await expect(loginBciPyme(
+    const login = () => loginBciPyme(
       { profile: 'synthetic-profile' },
       { secrets: { read: vi.fn().mockResolvedValue('{"version":1,"rut":"999999999","password":"synthetic-password"}') }, breaker, portal },
-    )).rejects.toMatchObject({ code: 'REMOTE_STATE_AMBIGUOUS' });
+    );
+    await expect(login()).rejects.toMatchObject({ code: 'REMOTE_STATE_AMBIGUOUS' });
+    expect(await breaker.status('synthetic-profile')).toMatchObject({ tripped: false, failedAttempts: 1, attemptsRemaining: 1 });
+    await expect(login()).rejects.toMatchObject({ code: 'REMOTE_STATE_AMBIGUOUS' });
+    await expect(login()).rejects.toMatchObject({ code: 'ACCOUNT_BLOCKED' });
+    expect(portal.authenticate).toHaveBeenCalledTimes(2);
 
     const path = join(root, 'portales', 'bci-pyme', 'login-breakers', 'synthetic-profile');
     expect((await stat(path)).mode & 0o777).toBe(0o600);
     const contents = await readFile(path, 'utf8');
-    expect(contents).toBe('{"blocked":true}\n');
-    expect(contents).not.toContain('provider');
+    expect(contents).toBe('{"failedAttempts":2}\n');
+
+    await breaker.clear('synthetic-profile');
+    expect(await breaker.status('synthetic-profile')).toMatchObject({ tripped: false, failedAttempts: 0, newLoginPermitted: true });
+  });
+
+  it('keeps a breaker tripped when its record predates attempt counting', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'portales-breaker-synthetic-'));
+    const breaker = new LoginBreaker('bci-pyme', root);
+    await breaker.recordFailure('synthetic-profile');
+    await writeFile(join(root, 'portales', 'bci-pyme', 'login-breakers', 'synthetic-profile'), '{"blocked":true}\n');
+    await expect(breaker.assertClear('synthetic-profile')).rejects.toMatchObject({ code: 'ACCOUNT_BLOCKED' });
   });
 
   it('does not trip the login breaker after BCI accepted authentication', async () => {
-    const breaker = { assertClear: vi.fn(), trip: vi.fn() };
+    const breaker = { assertClear: vi.fn(), recordFailure: vi.fn(), clear: vi.fn() };
     const authenticate = vi.fn().mockImplementation((
       _credentials: BciCredentials,
       submitted: () => void,
@@ -78,11 +94,11 @@ describe('auth.login risk controls', () => {
         portal: { authenticate },
       },
     )).rejects.toMatchObject({ code: 'REMOTE_STATE_AMBIGUOUS' });
-    expect(breaker.trip).not.toHaveBeenCalled();
+    expect(breaker.recordFailure).not.toHaveBeenCalled();
   });
 
   it('trips the breaker when the portal returns without proving acceptance', async () => {
-    const breaker = { assertClear: vi.fn(), trip: vi.fn() };
+    const breaker = { assertClear: vi.fn(), recordFailure: vi.fn(), clear: vi.fn() };
     const authenticate = vi.fn().mockImplementation((_credentials: BciCredentials, submitted: () => void) => {
       submitted();
       return Promise.resolve();
@@ -96,12 +112,12 @@ describe('auth.login risk controls', () => {
         portal: { authenticate },
       },
     )).rejects.toMatchObject({ code: 'REMOTE_STATE_AMBIGUOUS' });
-    expect(breaker.trip).toHaveBeenCalledOnce();
+    expect(breaker.recordFailure).toHaveBeenCalledOnce();
   });
 
   it('reports actual submission state on a timeout without exposing the underlying error', async () => {
     for (const submittedFirst of [false, true]) {
-      const breaker = { assertClear: vi.fn(), trip: vi.fn() };
+      const breaker = { assertClear: vi.fn(), recordFailure: vi.fn(), clear: vi.fn() };
       const error = Object.assign(new Error('SYNTHETIC_PRIVATE_DETAIL'), { name: 'TimeoutError' });
       const portal = { authenticate: vi.fn((_credentials: BciCredentials, submitted: () => void) => {
         if (submittedFirst) submitted();
@@ -112,7 +128,7 @@ describe('auth.login risk controls', () => {
       }).catch((value: unknown) => value);
       expect(result).toMatchObject({ code: 'READINESS_TIMEOUT', recovery: { loginAttempted: submittedFirst, safeToRetry: false } });
       expect(JSON.stringify(result)).not.toContain('SYNTHETIC_PRIVATE_DETAIL');
-      expect(breaker.trip).toHaveBeenCalledTimes(submittedFirst ? 1 : 0);
+      expect(breaker.recordFailure).toHaveBeenCalledTimes(submittedFirst ? 1 : 0);
     }
   });
 
@@ -121,7 +137,7 @@ describe('auth.login risk controls', () => {
     const authenticate = vi.fn();
     await expect(loginBciPyme(
       { profile: 'synthetic-profile' },
-      { secrets: { read }, breaker: { assertClear: vi.fn(() => { throw new PortalError('ACCOUNT_BLOCKED', 'blocked'); }), trip: vi.fn() }, portal: { authenticate } },
+      { secrets: { read }, breaker: { assertClear: vi.fn(() => { throw new PortalError('ACCOUNT_BLOCKED', 'blocked'); }), recordFailure: vi.fn(), clear: vi.fn() }, portal: { authenticate } },
     )).rejects.toMatchObject({ code: 'ACCOUNT_BLOCKED' });
     expect(read).not.toHaveBeenCalled();
     expect(authenticate).not.toHaveBeenCalled();
@@ -136,7 +152,7 @@ describe('auth.login risk controls', () => {
       const authenticate = vi.fn();
       await expect(loginBciPyme(
         { profile: 'synthetic-profile' },
-        { secrets: { read: vi.fn().mockResolvedValue(value) }, breaker: { assertClear: vi.fn(), trip: vi.fn() }, portal: { authenticate } },
+        { secrets: { read: vi.fn().mockResolvedValue(value) }, breaker: { assertClear: vi.fn(), recordFailure: vi.fn(), clear: vi.fn() }, portal: { authenticate } },
       )).rejects.toMatchObject({ code: 'CREDENTIALS_INVALID' });
       expect(authenticate).not.toHaveBeenCalled();
     }

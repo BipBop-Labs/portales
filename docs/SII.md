@@ -32,7 +32,7 @@ Each profile stores cookies and audit receipts under Portales-owned user directo
 
 ## Authentication
 
-The SII surface exposes the same five commands as every authenticated service (2026-09-17):
+The SII surface exposes the same commands as every authenticated service (2026-09-17):
 
 ```bash
 portales sii auth setup --profile default          # hidden prompts; stores {version:1, rut, clave} in the keyring
@@ -40,11 +40,12 @@ portales sii auth status --profile default         # local only: session presenc
 portales sii auth login --profile default          # exactly one attempt from the keyring bundle
 portales sii auth logout --profile default         # server close when possible, always wipes local material
 portales sii auth breaker status --profile default # login breaker state, no credential access
+portales sii auth breaker reset --profile default  # only when the user explicitly asks for another attempt
 ```
 
 `auth status` never contacts SII and never submits credentials; `authenticated` means a cookie jar exists locally.
 
-Login breaker: when the keyring bundle resolved and SII rejected or never accepted the submission (`LOGIN_FAILED`), a durable breaker file is written under `$XDG_STATE_HOME/portales/sii/login-breakers/<profile>` (mode `0600`). Further `auth login` calls return `ACCOUNT_BLOCKED` until a human removes that file after review. Nothing resets it automatically. A missing bundle (`CREDENTIALS_NOT_CONFIGURED`) does not trip it because nothing was submitted.
+Login breaker: when the keyring bundle resolved and SII rejected or never accepted the submission (`LOGIN_FAILED`), the failure is counted under `$XDG_STATE_HOME/portales/sii/login-breakers/<profile>` (mode `0600`). One more explicit `auth login` is allowed. After two consecutive failures, `auth login` returns `ACCOUNT_BLOCKED` until `auth breaker reset`. An accepted login clears the count. A missing bundle (`CREDENTIALS_NOT_CONFIGURED`) does not count because nothing was submitted.
 
 All other commands use `default` when `--profile` is omitted.
 
@@ -56,7 +57,7 @@ SII domain errors are converted at the command boundary (`services/sii/src/porta
 | --- | --- | --- |
 | `NotAuthenticatedError` | `NOT_AUTHENTICATED` | 3 |
 | `SessionExpiredError`, `Www2SessionError` | `SESSION_EXPIRED` | 3 |
-| `LoginFailedError` | `LOGIN_FAILED` (breaker trips) | 4 |
+| `LoginFailedError` | `LOGIN_FAILED` (counts toward the breaker) | 4 |
 | `CredentialNotFoundError` | `CREDENTIALS_NOT_CONFIGURED` | 4 |
 | `RateLimitError` | `RATE_LIMITED` | 6 |
 | `ValidationError` | `INVALID_INPUT` (with `validation` and `discoverWith`) | 2 |

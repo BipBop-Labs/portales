@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { browserModeFor, type BrowserMode, type BrowserRequirement } from './browser-mode.js';
 import { destinationsConfigPath } from './destinations.js';
+import { LoginBreaker } from './login-breaker.js';
 import { configRoot, dataRoot, stateRoot } from './paths.js';
 import { readServiceLock } from './runs.js';
 import { readVersionInfo, type VersionInfo } from './version.js';
@@ -105,7 +106,7 @@ export function defaultProbes(env: NodeJS.ProcessEnv = process.env): DoctorProbe
     },
     async breaker(service, profile) {
       if (service !== 'bci-pyme' && service !== 'sii') return 'unsupported';
-      return stat(join(roots.state, 'portales', service, 'login-breakers', profile)).then(() => true, () => false);
+      return (await new LoginBreaker(service, roots.state).status(profile)).tripped;
     },
   };
 }
@@ -207,7 +208,7 @@ export async function runDoctor(input: { service?: string; profile: string }, pr
     if (breaker !== 'unsupported') {
       checks.push(breaker
         ? { name: `${slug}:login-breaker`, status: 'fail', detail: 'The login breaker is tripped; no new login is permitted.', nextAction: `portales ${slug} auth breaker status --profile ${input.profile} --json` }
-        : { name: `${slug}:login-breaker`, status: 'ok', detail: 'The login breaker is clear.' });
+        : { name: `${slug}:login-breaker`, status: 'ok', detail: 'The login breaker permits a login.' });
     }
     if (definition.browser !== 'none') {
       const lock = await readServiceLock(slug, input.profile, probes.roots.state);

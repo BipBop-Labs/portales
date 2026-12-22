@@ -43,6 +43,6 @@
     { "step": "expect-state", "state": "business-selector" }
   ],
   "successConditions": ["device offer, convention selector rows, dashboard frame, or a unique Mis Movimientos control establishes acceptance"],
-  "stopConditions": ["rejection or ambiguity before acceptance trips the profile breaker", "CAPTCHA, MFA, Turnstile, rate limit, or block", "device registration is never activated"],
+  "stopConditions": ["two consecutive rejections or ambiguities before acceptance trip the profile breaker", "CAPTCHA, MFA, Turnstile, rate limit, or block", "device registration is never activated"],
   "supportedBranches": ["single attempt", "reject optional cookies when visible, before entry and before native submit", "public observation stops before fill without keyring or saved session", "Omitir / Omitir por ahora only"]
 }

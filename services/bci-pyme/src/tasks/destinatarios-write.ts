@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { requireSafeProfile } from '../auth/login-breaker.js';
+import { requireSafeProfile } from '../auth/auth-state.js';
 import { PortalError } from '../errors.js';
 import { isValidRut } from '../rut.js';
 import { requireExactDiscoveredOption } from '../portal/selection.js';
