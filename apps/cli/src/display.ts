@@ -1,4 +1,4 @@
-import { spawn as nodeSpawn } from 'node:child_process';
+import { spawn as nodeSpawn, type StdioOptions } from 'node:child_process';
 import { constants } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
@@ -16,8 +16,12 @@ interface SignalSource {
 type Spawn = (
   command: string,
   args: string[],
-  options: { stdio: 'inherit'; env: NodeJS.ProcessEnv; detached: true },
+  options: { stdio: StdioOptions; env: NodeJS.ProcessEnv; detached: true },
 ) => ChildHandle;
+
+/** Debian's xvfb-run starts its command with `2>&1`, which mixes events into the STDOUT envelope.
+ *  Descriptor 3 carries the caller's STDERR past it. */
+const RESTORE_STDERR = ['sh', '-c', 'exec "$@" 2>&3 3>&-', 'sh'];
 
 interface VirtualDisplayOptions {
   env?: NodeJS.ProcessEnv;
@@ -43,8 +47,8 @@ export function runWithVirtualDisplayIfNeeded(
   const spawn = options.spawn ?? nodeSpawn;
   const executable = options.executable ?? process.execPath;
   const entrypoint = options.entrypoint ?? fileURLToPath(import.meta.url).replace(/display\.js$/u, 'main.js');
-  const child = spawn('xvfb-run', ['-a', executable, entrypoint, ...args], {
-    stdio: 'inherit',
+  const child = spawn('xvfb-run', ['-a', ...RESTORE_STDERR, executable, entrypoint, ...args], {
+    stdio: ['inherit', 'inherit', 'inherit', 2],
     env: { ...env, PORTALES_XVFB_ACTIVE: '1' },
     detached: true,
   });
